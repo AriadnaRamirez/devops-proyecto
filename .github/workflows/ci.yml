@@ -67,15 +67,20 @@ jobs:
           category: Trivy
           wait-for-processing: true
 
+      - name: Login en Azure
+        if: github.ref == 'refs/heads/main'
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
       - name: Push to ACR
         if: github.ref == 'refs/heads/main'
         run: |
-          SERVER="${{ secrets.ACR_LOGIN_SERVER }}"
-          USER="${{ secrets.ACR_USERNAME }}"
-          if [ -z "$USER" ]; then
-            USER="${SERVER%%.azurecr.io}"
-          fi
-          echo "${{ secrets.ACR_PASSWORD }}" | docker login "$SERVER" -u "$USER" --password-stdin
+          SERVER=$(az acr list --resource-group rg-staging-devops --query "sort_by([], &creationDate)[-1].loginServer" -o tsv)
+          NAME="${SERVER%%.azurecr.io}"
+          echo "Registro: $SERVER"
+          PASS=$(az acr credential show --name "$NAME" --query "passwords[0].value" -o tsv)
+          echo "$PASS" | docker login "$SERVER" -u "$NAME" --password-stdin
           docker tag devops-app:${{ github.sha }} "$SERVER/devops-app:${{ github.sha }}"
           docker push "$SERVER/devops-app:${{ github.sha }}"
 
