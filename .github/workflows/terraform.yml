@@ -3,14 +3,22 @@ name: Terraform IaC
 on:
   push:
     branches: [main]
-    paths: ['terraform/**']
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform.yml'
   pull_request:
     branches: [main]
-    paths: ['terraform/**']
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform.yml'
 
 permissions:
   contents: read
   pull-requests: write
+
+concurrency:
+  group: terraform-estado
+  cancel-in-progress: false
 
 jobs:
   terraform:
@@ -23,6 +31,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.6.0"
+          terraform_wrapper: false
 
       - name: Login en Azure
         uses: azure/login@v1
@@ -48,6 +57,11 @@ jobs:
             --account-name sttfstateariad2026 \
             --account-key "$KEY"
           echo "ARM_ACCESS_KEY=$KEY" >> "$GITHUB_ENV"
+          az storage blob lease break \
+            --blob-name devops-academia.tfstate \
+            --container-name tfstate \
+            --account-name sttfstateariad2026 \
+            --account-key "$KEY" || true
 
       - name: Terraform Init
         working-directory: terraform
@@ -76,7 +90,7 @@ jobs:
               echo "No existe en Azure, Terraform lo creará: $addr"
               return 0
             fi
-            if terraform state show "$addr" >/dev/null 2>&1; then
+            if terraform state list | grep -qx "$addr"; then
               echo "Ya está en el estado: $addr"
               return 0
             fi
