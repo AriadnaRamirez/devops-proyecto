@@ -46,8 +46,10 @@ jobs:
 
       - name: Secret de pull para ACR
         run: |
-          SERVER="${{ secrets.ACR_LOGIN_SERVER }}"
+          SERVER=$(az acr list --resource-group rg-staging-devops --query "sort_by([], &creationDate)[-1].loginServer" -o tsv)
           NAME="${SERVER%%.azurecr.io}"
+          echo "ACR_SERVER=$SERVER" >> "$GITHUB_ENV"
+          echo "Registro: $SERVER"
           PASS=$(az acr credential show --name "$NAME" --query "passwords[0].value" -o tsv)
           kubectl create namespace staging --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n staging create secret docker-registry acr-secret \
@@ -61,7 +63,7 @@ jobs:
           helm upgrade --install devops-app helm/devops-app \
             --namespace staging \
             --create-namespace \
-            --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
+            --set image.repository=${{ env.ACR_SERVER }}/devops-app \
             --set image.tag=${{ github.event.workflow_run.head_sha }} \
             --set imagePullSecrets[0].name=acr-secret \
             --wait --timeout 5m
@@ -82,8 +84,10 @@ jobs:
             --name aks-staging-devops
       - name: Secret de pull para ACR
         run: |
-          SERVER="${{ secrets.ACR_LOGIN_SERVER }}"
+          SERVER=$(az acr list --resource-group rg-staging-devops --query "sort_by([], &creationDate)[-1].loginServer" -o tsv)
           NAME="${SERVER%%.azurecr.io}"
+          echo "ACR_SERVER=$SERVER" >> "$GITHUB_ENV"
+          echo "Registro: $SERVER"
           PASS=$(az acr credential show --name "$NAME" --query "passwords[0].value" -o tsv)
           kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n production create secret docker-registry acr-secret \
@@ -94,7 +98,7 @@ jobs:
       - run: |
           helm upgrade --install devops-app helm/devops-app \
             --namespace production --create-namespace \
-            --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
+            --set image.repository=${{ env.ACR_SERVER }}/devops-app \
             --set image.tag=${{ github.event.workflow_run.head_sha }} \
             --set imagePullSecrets[0].name=acr-secret \
             --set replicaCount=2 \
