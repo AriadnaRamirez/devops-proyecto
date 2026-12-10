@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Checklist de seguridad del repositorio
 echo "=== AUDIT DE SEGURIDAD ==="
 echo ""
