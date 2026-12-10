@@ -86,6 +86,7 @@ jobs:
           import_if_missing() {
             addr="$1"
             id="$2"
+            id=$(printf '%s' "$id" | sed 's|/resourcegroups/|/resourceGroups/|g')
             if [ -z "$id" ]; then
               echo "No existe en Azure, Terraform lo creará: $addr"
               return 0
