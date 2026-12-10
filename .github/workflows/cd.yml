@@ -44,6 +44,18 @@ jobs:
             --resource-group rg-staging-devops \
             --name aks-staging-devops
 
+      - name: Secret de pull para ACR
+        run: |
+          SERVER="${{ secrets.ACR_LOGIN_SERVER }}"
+          NAME="${SERVER%%.azurecr.io}"
+          PASS=$(az acr credential show --name "$NAME" --query "passwords[0].value" -o tsv)
+          kubectl create namespace staging --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n staging create secret docker-registry acr-secret \
+            --docker-server="$SERVER" \
+            --docker-username="$NAME" \
+            --docker-password="$PASS" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Helm deploy en Staging
         run: |
           helm upgrade --install devops-app helm/devops-app \
@@ -51,6 +63,7 @@ jobs:
             --create-namespace \
             --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
             --set image.tag=${{ github.event.workflow_run.head_sha }} \
+            --set imagePullSecrets[0].name=acr-secret \
             --wait --timeout 5m
 
   deploy-production:
@@ -67,11 +80,23 @@ jobs:
           az aks get-credentials \
             --resource-group rg-staging-devops \
             --name aks-staging-devops
+      - name: Secret de pull para ACR
+        run: |
+          SERVER="${{ secrets.ACR_LOGIN_SERVER }}"
+          NAME="${SERVER%%.azurecr.io}"
+          PASS=$(az acr credential show --name "$NAME" --query "passwords[0].value" -o tsv)
+          kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n production create secret docker-registry acr-secret \
+            --docker-server="$SERVER" \
+            --docker-username="$NAME" \
+            --docker-password="$PASS" \
+            --dry-run=client -o yaml | kubectl apply -f -
       - run: |
           helm upgrade --install devops-app helm/devops-app \
             --namespace production --create-namespace \
             --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
             --set image.tag=${{ github.event.workflow_run.head_sha }} \
+            --set imagePullSecrets[0].name=acr-secret \
             --set replicaCount=2 \
             --wait --timeout 5m
         name: Helm deploy Production
