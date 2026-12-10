@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: crashloop-production
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: devops-app
+      rules:
+        - alert: PodCrashLoopBackOff
+          expr: kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff",namespace="production"} > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: Pod en CrashLoopBackOff en production
