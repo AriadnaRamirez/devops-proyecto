@@ -27,3 +27,5 @@ terraform.tfstate.backup
 .terraform-backup/
 *.tfstate
 *.tfstate.*
+/SRE
+/FunctionApp
