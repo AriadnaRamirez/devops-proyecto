@@ -2,7 +2,7 @@ name: CD Pipeline
 
 on:
   workflow_run:
-    workflows: ["CI Pipeline"]
+    workflows: ["CI Pipeline", "Terraform IaC"]
     branches: [main]
     types: [completed]
 
@@ -25,14 +25,14 @@ jobs:
           echo "  Réplicas: ${{ vars.REPLICA_COUNT }}"
           echo "========================================="
           echo "Deploy completado exitosamente en staging"
-
+      
       - name: Verificar configuración del ambiente
         run: |
           echo "Ambiente: ${{ vars.APP_ENV }}"
           echo "DB configurada: ${{ secrets.DB_URL != '' && 'SI' || 'NO' }}"
           # NUNCA hacer: echo ${{ secrets.DB_URL }}
           # Los secrets nunca se imprimen en logs
-
+      
       - name: Login en Azure
         uses: azure/login@v1
         with:
@@ -75,7 +75,7 @@ jobs:
             --set replicaCount=2 \
             --wait --timeout 5m
         name: Helm deploy Production
-
+  
   #deploy-production:
   #  name: Deploy → Production
   #  needs: deploy-staging
