@@ -29,6 +29,26 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Preparar almacenamiento del estado
+        run: |
+          az group create --name rg-terraform-state --location northcentralus
+          az storage account create \
+            --name sttfstateariad2026 \
+            --resource-group rg-terraform-state \
+            --location northcentralus \
+            --sku Standard_LRS \
+            --min-tls-version TLS1_2
+          KEY=$(az storage account keys list \
+            --resource-group rg-terraform-state \
+            --account-name sttfstateariad2026 \
+            --query "[0].value" -o tsv)
+          echo "::add-mask::$KEY"
+          az storage container create \
+            --name tfstate \
+            --account-name sttfstateariad2026 \
+            --account-key "$KEY"
+          echo "ARM_ACCESS_KEY=$KEY" >> "$GITHUB_ENV"
+
       - name: Terraform Init
         working-directory: terraform
         run: terraform init
@@ -45,6 +65,34 @@ jobs:
       - name: Terraform Validate
         working-directory: terraform
         run: terraform validate
+
+      - name: Importar recursos que ya existen
+        working-directory: terraform
+        run: |
+          import_if_missing() {
+            addr="$1"
+            id="$2"
+            if [ -z "$id" ]; then
+              echo "No existe en Azure, Terraform lo creará: $addr"
+              return 0
+            fi
+            if terraform state show "$addr" >/dev/null 2>&1; then
+              echo "Ya está en el estado: $addr"
+              return 0
+            fi
+            terraform import "$addr" "$id"
+          }
+
+          RG_ID=$(az group show --name rg-staging-devops --query id -o tsv 2>/dev/null || true)
+          import_if_missing azurerm_resource_group.main "$RG_ID"
+
+          AKS_ID=$(az aks show --resource-group rg-staging-devops --name aks-staging-devops --query id -o tsv 2>/dev/null || true)
+          import_if_missing azurerm_kubernetes_cluster.aks "$AKS_ID"
+        env:
+          ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+          ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
       - name: Terraform Plan
         working-directory: terraform
